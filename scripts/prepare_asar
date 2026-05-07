@@ -5,14 +5,21 @@ unzip -o "$HOSTED_CODEX_APP_ZIP" -d scratch/
 asar extract "scratch/Codex.app/Contents/Resources/app.asar" "scratch/asar"
 cp assets/* scratch/asar/webview/
 PWA_SOURCE_ICON="scratch/asar/webview/assets/app-D0g8sCle.png"
-PWA_TARGET_ICON="scratch/asar/webview/assets/pwa-icon-512.png"
-PWA_ICON_SIZE=512
 PWA_TOTAL_PADDING_PERCENT=25
-PWA_CONTENT_SIZE=$((PWA_ICON_SIZE * (100 - PWA_TOTAL_PADDING_PERCENT) / 100))
-PWA_PADDING_TOTAL=$((PWA_ICON_SIZE - PWA_CONTENT_SIZE))
-PWA_PADDING_BEFORE=$((PWA_PADDING_TOTAL / 2))
-PWA_PADDING_AFTER=$((PWA_PADDING_TOTAL - PWA_PADDING_BEFORE))
-sharp -i "$PWA_SOURCE_ICON" -o "$PWA_TARGET_ICON" -f png resize "$PWA_CONTENT_SIZE" "$PWA_CONTENT_SIZE" --fit inside -- flatten white -- extend "$PWA_PADDING_BEFORE" "$PWA_PADDING_AFTER" "$PWA_PADDING_BEFORE" "$PWA_PADDING_AFTER" --background white -- removeAlpha
+
+generate_pwa_icon() {
+  local icon_size="$1"
+  local target_icon="$2"
+  local content_size=$((icon_size * (100 - PWA_TOTAL_PADDING_PERCENT) / 100))
+  local padding_total=$((icon_size - content_size))
+  local padding_before=$((padding_total / 2))
+  local padding_after=$((padding_total - padding_before))
+
+  sharp -i "$PWA_SOURCE_ICON" -o "$target_icon" -f png resize "$content_size" "$content_size" --fit inside -- flatten white -- extend "$padding_before" "$padding_after" "$padding_before" "$padding_after" --background white -- removeAlpha
+}
+
+generate_pwa_icon 192 "scratch/asar/webview/assets/pwa-icon-192.png"
+generate_pwa_icon 512 "scratch/asar/webview/assets/pwa-icon-512.png"
 if [[ -n "${DEV:-}" ]]; then
   prettier --ignore-path /dev/null --ignore-unknown --write "scratch/asar"
 else

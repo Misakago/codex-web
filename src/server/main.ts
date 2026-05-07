@@ -111,6 +111,41 @@ type IpcMainBridgeState = {
   handleRendererSend?: (channel: string, args: unknown[]) => void;
 };
 
+type HeaderResponse = {
+  setHeader(name: string, value: string): unknown;
+};
+
+function toUrlPath(filePath: string, rootPath: string): string {
+  return path.relative(rootPath, filePath).split(path.sep).join("/");
+}
+
+function setNoStoreHeader(response: HeaderResponse): void {
+  response.setHeader("Cache-Control", "no-store");
+}
+
+function setWebviewStaticCacheHeader(
+  response: HeaderResponse,
+  filePath: string,
+  webviewRoot: string,
+): void {
+  const urlPath = toUrlPath(filePath, webviewRoot);
+  if (
+    urlPath === "index.html" ||
+    urlPath === "manifest.json" ||
+    urlPath === "sw.js"
+  ) {
+    response.setHeader("Cache-Control", "no-cache");
+    return;
+  }
+
+  if (urlPath.startsWith("assets/")) {
+    response.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+    return;
+  }
+
+  response.setHeader("Cache-Control", "no-cache");
+}
+
 function printUsage(): void {
   console.log(
     [
@@ -254,6 +289,7 @@ async function startIpcBridgeServer(options: ServerOptions): Promise<void> {
   const app = Fastify({ logger: false });
   const websocketServer = new WebSocketServer({ noServer: true });
   const sockets = new Set<WebSocket>();
+  const webviewRoot = path.resolve(__dirname, "../../scratch/asar/webview");
 
   await app.register(fastifyMultipart, {
     limits: {
@@ -294,16 +330,22 @@ async function startIpcBridgeServer(options: ServerOptions): Promise<void> {
   await app.register(fastifyStatic, {
     root: "/",
     prefix: "/@fs/",
+    cacheControl: false,
     decorateReply: false,
+    setHeaders: setNoStoreHeader,
   });
 
   await app.register(fastifyStatic, {
-    root: path.resolve(__dirname, "../../scratch/asar/webview"),
+    root: webviewRoot,
     prefix: "/",
+    cacheControl: false,
+    setHeaders: (response, filePath) => {
+      setWebviewStaticCacheHeader(response, filePath, webviewRoot);
+    },
   });
 
   app.get("/", async (_request, reply) => {
-    return reply.sendFile("index.html");
+    return reply.header("Cache-Control", "no-cache").sendFile("index.html");
   });
 
   app.setNotFoundHandler((request, reply) => {
@@ -312,7 +354,7 @@ async function startIpcBridgeServer(options: ServerOptions): Promise<void> {
     }
 
     if (request.method === "GET") {
-      return reply.sendFile("index.html");
+      return reply.header("Cache-Control", "no-cache").sendFile("index.html");
     }
     return reply.code(404).send({ error: "Not Found" });
   });

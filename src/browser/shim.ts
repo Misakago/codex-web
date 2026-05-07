@@ -285,6 +285,23 @@ function requestWorkspaceDirectoryEntries(
   });
 }
 
+function registerServiceWorker(): void {
+  if (!("serviceWorker" in navigator)) {
+    return;
+  }
+
+  window.addEventListener("load", () => {
+    navigator.serviceWorker
+      .register("/sw.js", {
+        scope: "/",
+        updateViaCache: "none",
+      })
+      .catch((error: unknown) => {
+        console.warn("[pwa] service worker registration failed", error);
+      });
+  });
+}
+
 const themeMediaQuery = matchMedia("(prefers-color-scheme: dark)");
 const mobileMediaQuery = matchMedia("(max-width: 768px)");
 const initialSidebarState = !mobileMediaQuery.matches;
@@ -441,6 +458,7 @@ export const ipcRenderer = {
 };
 
 ensureSocket();
+registerServiceWorker();
 
 export const contextBridge = {
   exposeInMainWorld(_key: string, _api: unknown): void {
